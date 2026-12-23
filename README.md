@@ -93,7 +93,7 @@ A resiliency plan is only reliable if you test it. The following scenarios help 
 ### Test for a regional outage with read replicas
 You can test regional failover by promoting a temporary cross-region read replica, without touching your primary server or your existing DR replica.
 
-!\[screenshot](Images/replica-region-testing.png)
+![screenshot](Images/replica-region-testing.png)
 
 **Setup**
 - Primary server: East US
