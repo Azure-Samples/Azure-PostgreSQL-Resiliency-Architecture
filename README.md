@@ -6,9 +6,9 @@ We are excited to launch the solution accelerator for deploying Azure Database f
 # Table of Content
 * [Business Continuity Features](#business-continuity-features)
 * [Recommended actions to achieve resiliency](#recommended-actions-to-achieve-resiliency)
+* [Test your resiliency setup](#test-your-resiliency-setup)
 * [Reference Architectures](#reference-architectures)
 * [Deploy Terraform scripts](#deploy-terraform-scripts)
- 
 
 # Business Continuity Features
 Azure Database for PostgreSQL flexible server is built on a resilient Azure infrastructure, incorporating features essential for ensuring high availability and fault tolerance, ensuring your databases remain operational. When architecting applications, it is critical to consider the following objectives:
@@ -87,7 +87,43 @@ Zonal protection: We offer an option to host your standby instance in a differen
   In Azure Database for PostgreSQL flexible server, when you make changes to keys or permissions on the primary server, these changes are typically replicated to any read replicas automatically. This replication includes changes to roles, permissions, and other security settings. Read replicas typically provide near-real-time updates from the primary server, but heavy, persistent write activities can lead to increased replication lag and higher storage usage on the primary due to retained WAL files
 
 > Note: In the event of a zonal outage where an entire zone goes down due to unforeseen circumstances, the standby instance created in a different zone will become the primary instance. However, it is not possible to create a new standby server until the affected zone is restored.
+# Test your resiliency setup
+A resiliency plan is only reliable if you test it. The following scenarios help you validate your setup without affecting your production primary server.
 
+### Test for a regional outage with read replicas
+You can test regional failover by promoting a temporary cross-region read replica, without touching your primary server or your existing DR replica.
+
+!\[screenshot](Images/replica-region-testing.png)
+
+**Setup**
+- Primary server: East US
+- Read replicas: Central US -> read-replica1 (your existing DR replica), read-replica2 (a temporary replica for testing)
+
+**Steps**
+1. **Create a test replica:** Create a new read replica, read-replica-02, in Central US.
+2. **Promote the replica:** After read-replica-02 is in sync with the primary, promote it to a standalone server. Use the planned promote option so that all pending changes are applied before promotion. Once promoted, read-replica-02 becomes an independent read-write server and stops replicating from the primary.
+3. **Create a virtual endpoint:** Create a virtual endpoint on read-replica-02, so your application connects through the same endpoint it would use during a real failover.
+4. **Test the application:** Connect your application or any client to read-replica-02 through the virtual endpoint. Run read and write operations and confirm that the application behaves as expected.
+5. **Clean up:** Delete read-replica-02 when testing is complete.
+
+**What to measure**
+- **RPO:** Check replication lag on read-replica2 before you promote it.
+- **RTO:** Note how long promotion takes, and how long the application takes to reconnect.
+
+> Note: The primary server and read-replica-01 are not affected during this test. Writes made to read-replica-02 after promotion do not replicate back to the primary.
+
+### Test for a zonal outage with high availability
+You can simulate a zonal outage by triggering a failover from the primary server to the standby server in another availability zone.
+
+**Prerequisites**
+- High availability is enabled with the Zone-Redundant option.
+
+**Steps**
+1. **Start a test workload:** Connect your application or a client to the server and run a continuous read and write workload.
+2. **Trigger a failover:** From the portal, select **High availability** and then **Forced failover**. You can also use the Azure CLI:
+   ```sh
+   az postgres flexible-server restart --resource-group <resource-group> --name <server-name> --failover Forced
+   
 # Reference Architectures
 In this architecture we recommend using Private endpoint for the Azure Database for PostgreSQL instance. A private endpoint adds a network interface to a resource, providing it with a private IP address assigned from your virtual network. After it's applied, you can communicate with this resource exclusively via the virtual network. Please read more about [benefits of using Private link](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-networking-private-link). 
 Three variants exist in the Azure Database for PostgreSQL resiliency architecture:
